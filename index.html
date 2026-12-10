@@ -11,10 +11,10 @@
 /* VOICE herramienta de trabajo, tranquila y minimalista
    IDEA una ficha técnica limpia, como la app Ajustes del iPhone
    PICTURE el diagnóstico con puntos de estado discretos, luego tablas finas
-   COLOUR blanco o negro puro, gris para lo secundario; color solo en los puntos de estado
+   COLOUR blanco con un azul suave de acento: banda superior tenue, botón, etiquetas y tipos de registro
    TYPE Inter en todo, mono solo para valores técnicos
    LAYOUT una columna centrada; en pantallas anchas diagnóstico y dueño lado a lado */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#111113,#f2f2f4);--mut:light-dark(#8a8a90,#8d8d93);--line:light-dark(#ececef,#232326);--soft:light-dark(#f5f5f7,#121214);--ok:#34c759;--warn:#ff9f0a;--bad:#ff3b30;--info:light-dark(#8a8a90,#8d8d93)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0d14);--ink:light-dark(#111113,#f2f2f4);--mut:light-dark(#8a8a90,#8d8d93);--line:light-dark(#ececef,#232326);--soft:light-dark(#f5f5f7,#121214);--ok:#34c759;--warn:#ff9f0a;--bad:#ff3b30;--info:light-dark(#8a8a90,#8d8d93);--acc:light-dark(#3a5fd0,#93abff);--tint:light-dark(#eef2fc,#10162a);--tint2:light-dark(#dfe7fb,#1a2340)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -22,21 +22,22 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,sys
 .band{padding:clamp(20px,4vw,48px) max(5vw,16px,env(safe-area-inset-left,0px))}
 .wrap{max-width:980px;margin:0 auto}
 h1{font-weight:600;font-size:clamp(30px,5vw,40px);line-height:1.05;letter-spacing:-.03em;margin:0 0 4px}
-h2{font-weight:600;font-size:13px;color:var(--mut);margin:0 0 10px;letter-spacing:0}
+h2{font-weight:600;font-size:13px;color:var(--acc);margin:0 0 10px;letter-spacing:0}
 .sub{color:var(--mut);margin:0 0 22px}
-header.band{padding-bottom:8px}
-form{display:flex;gap:8px;align-items:center;background:var(--soft);border-radius:14px;padding:6px 6px 6px 16px}
+header.band{background:var(--tint);padding-bottom:22px}
+header+main.band{padding-top:28px}
+form{display:flex;gap:8px;align-items:center;background:var(--bg);box-shadow:0 1px 2px rgba(20,40,90,.06),0 0 0 1px var(--tint2);border-radius:14px;padding:6px 6px 6px 16px}
 input[type=text]{flex:1;font:16px/1.2 "JetBrains Mono",ui-monospace,monospace;padding:10px 0;border:0;background:transparent;color:var(--ink);min-height:44px;outline:none}
 input::placeholder{color:var(--mut)}
-button{font:500 15px Inter,-apple-system,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
-button.ghost{background:transparent;color:var(--mut);padding:8px 10px;min-height:36px}
-button.ghost:hover{color:var(--ink)}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-form:focus-within{box-shadow:0 0 0 1.5px var(--ink)}
+button{font:500 15px Inter,-apple-system,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:0;background:var(--acc);color:light-dark(#fff,#0b1020);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);padding:8px 10px;min-height:36px}
+button.ghost:hover{background:var(--tint)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+form:focus-within{box-shadow:0 0 0 2px var(--acc)}
 .opts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:12px;font-size:14px;color:var(--mut)}
 select{font:14px Inter,sans-serif;border:0;background:transparent;color:var(--mut);padding:6px 0;min-height:36px;cursor:pointer}
 .hist{display:contents}
-.hist button{font:400 13px "JetBrains Mono",monospace;min-height:32px;padding:4px 10px;background:var(--soft);color:var(--ink);border-radius:99px}
+.hist button{font:400 13px "JetBrains Mono",monospace;min-height:32px;padding:4px 10px;background:var(--tint2);color:var(--ink);border-radius:99px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
 .checks{list-style:none;margin:0;padding:0}
 .checks li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line)}
@@ -54,9 +55,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:500;color:var(--mut);font-size:13px;border-bottom:1px solid var(--line);padding:0 12px 8px 0}
 td{border-bottom:1px solid var(--line);padding:10px 12px 10px 0;vertical-align:top}
 tr:last-child td{border-bottom:0}
-td.t{font-weight:600;font-size:13px;white-space:nowrap;padding-top:12px}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;padding-right:0}
+td.t{font-weight:600;font-size:13px;color:var(--acc);white-space:nowrap;padding-top:12px}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;padding-right:0}
 tr.empty td{color:var(--mut)}tr.empty td.t{color:var(--mut);font-weight:500}
-.tag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--soft);margin:2px 4px 2px 0;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--tint);margin:2px 4px 2px 0;white-space:nowrap}
 .tag.bad{color:var(--bad)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--line)}
 .row h2{margin:0;font-size:24px;color:var(--ink);letter-spacing:-.02em;overflow-wrap:anywhere}
@@ -66,8 +67,8 @@ tr.empty td{color:var(--mut)}tr.empty td.t{color:var(--mut);font-weight:500}
 @keyframes r{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 details{margin-top:16px}summary{cursor:pointer;color:var(--mut);font-size:14px}
-pre{overflow-x:auto;background:var(--soft);border-radius:10px;padding:12px;font:12.5px/1.5 "JetBrains Mono",monospace;max-height:360px}
-a{color:var(--ink);text-underline-offset:3px;text-decoration-color:var(--mut)}
+pre{overflow-x:auto;background:var(--tint);border-radius:10px;padding:12px;font:12.5px/1.5 "JetBrains Mono",monospace;max-height:360px}
+a{color:var(--acc);text-underline-offset:3px}
 .stack-gap>*+*{margin-top:36px}
 footer{color:var(--mut);font-size:13px}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr);gap:36px}}
