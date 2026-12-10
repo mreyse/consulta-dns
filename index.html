@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consulta DNS</title>
+<meta name="claude:search" content="Herramienta de soporte para revisar un dominio: escribes el dominio y muestra sus registros DNS, sus servidores NS y los datos del dueño (RDAP/WHOIS). Incluye un diagnóstico rápido con alertas y un resumen para copiar en un ticket. Parecido a un dig o whois en el navegador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: herramienta de soporte, densa y ordenada
+   IDEA una ficha técnica de laboratorio para cada dominio
+   PICTURE el panel de diagnóstico: semáforo de chequeos arriba, luego las tablas
+   COLOUR blanco, tinta #10131a, prussian #0b4f8a para datos, carmine #c1121f para problemas
+   TYPE Literata para títulos + Inter para texto, mono para valores
+   LAYOUT buscador arriba; diagnóstico y dueño lado a lado; registros y NS debajo; en móvil todo apilado */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mut:light-dark(#5a6070,#9aa1b2);--line:light-dark(#e2e5ec,#262b36);--panel:light-dark(#f6f8fb,#161a22);--blue:light-dark(#0b4f8a,#6aa8e8);--red:light-dark(#c1121f,#ff6b72);--amber:light-dark(#9a5b00,#f0b45a);--green:light-dark(#1d7a3a,#5fd08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,4vw,44px)/1.05 Literata,Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
+h2{font:600 22px/1.2 Literata,Georgia,serif;margin:0 0 12px}
+.sub{color:var(--mut);margin:0 0 18px}
+header.band{background:#0b4f8a;color:#fff;padding-bottom:26px}
+header .sub{color:#d6e4f3}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+input[type=text]{flex:1 1 280px;font:16px/1.2 "JetBrains Mono",ui-monospace,monospace;padding:12px 14px;border:2px solid #fff;border-radius:8px;background:#fff;color:#10131a;min-height:48px}
+select{font:16px Inter,sans-serif;padding:10px;border-radius:8px;border:2px solid #fff;background:#0a416f;color:#fff;min-height:48px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+header button{background:#fff;color:#0b4f8a;border-color:#fff}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+.hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.hist button{font:400 14px "JetBrains Mono",monospace;min-height:34px;padding:4px 10px;background:transparent;color:#fff;border:1px solid #8fb5dc}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.checks{list-style:none;margin:0;padding:0}
+.checks li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.checks li:first-child{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:6px}
+.ok .dot{background:var(--green)}.warn .dot{background:var(--amber)}.bad .dot{background:var(--red)}.info .dot{background:var(--blue)}
+.checks small{display:block;color:var(--mut);font-size:14px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0}
+dt{color:var(--mut);font-size:14px;padding-top:2px}dd{margin:0;overflow-wrap:anywhere}
+.mono,td.v{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:13px;border-bottom:2px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}
+td.t{font-weight:600;color:var(--blue);white-space:nowrap}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.empty td{color:var(--mut)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);margin:2px 4px 2px 0;white-space:nowrap}
+.tag.bad{border-color:var(--red);color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.row h2{margin:0}
+.muted{color:var(--mut);font-size:14px}
+.err{color:var(--red)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px}
+@keyframes r{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+details{margin-top:14px}summary{cursor:pointer;color:var(--mut)}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.5 "JetBrains Mono",monospace;max-height:360px}
+a{color:var(--blue)}
+.stack-gap>*+*{margin-top:24px}
+footer{color:var(--mut);font-size:14px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}td,th{padding:6px 4px}dl{grid-template-columns:minmax(0,1fr)}dt{padding-top:8px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Consulta DNS</h1>
+  <p class="sub">Registros, servidores NS y dueño de un dominio en una sola vista.</p>
+  <form id="f" autocomplete="off">
+    <input type="text" id="q" placeholder="ejemplo.com o https://www.ejemplo.com/ruta" aria-label="Dominio" spellcheck="false" autocapitalize="off">
+    <select id="res" aria-label="Resolver">
+      <option value="google">Resolver: Google</option>
+      <option value="cloudflare">Resolver: Cloudflare</option>
+    </select>
+    <button type="submit" id="go">Consultar</button>
+  </form>
+  <div class="hist" id="hist" aria-label="Consultas recientes"></div>
+</div></header>
+
+<main class="band"><div class="wrap stack-gap" id="out">
+  <p class="muted">Escribe un dominio y presiona Consultar. Ejemplos: <a href="#" data-ex="google.com">google.com</a>, <a href="#" data-ex="wikipedia.org">wikipedia.org</a>, <a href="#" data-ex="unam.mx">unam.mx</a>.</p>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  Datos en vivo de DNS sobre HTTPS (Google dns.google o Cloudflare 1.1.1.1) y de RDAP, el sustituto oficial de WHOIS (vía rdap.org). Lo que ves es lo que responde ese resolver público en este momento: puede diferir de lo que ve un cliente con caché o con otro DNS.
+</div></footer>
+
+<script>
+{
+const TYPES=['A','AAAA','CNAME','MX','NS','TXT','SOA','CAA','SRV'];
+const TYPE_NUM={A:1,NS:2,CNAME:5,SOA:6,MX:15,TXT:16,AAAA:28,SRV:33,CAA:257,DS:43,DNSKEY:48};
+const RCODE={0:'OK',1:'Error de formato',2:'SERVFAIL (fallo del servidor)',3:'NXDOMAIN (no existe)',5:'Rechazado'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const out=$('out');
+let lastSummary='';
+
+function clean(v){
+  let d=(v||'').trim().toLowerCase();
+  d=d.replace(/^[a-z]+:\/\//,'').replace(/^[^@\/]*@/,'').split(/[\/?#:]/)[0].replace(/\.$/,'');
+  return d;
+}
+async function doh(name,type){
+  const r=$('res').value;
+  const url=r==='cloudflare'
+    ?`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`
+    :`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`;
+  const res=await fetch(url,{headers:{accept:'application/dns-json'}});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  return res.json();
+}
+const ans=(j,type)=>(j.Answer||[]).filter(a=>a.type===TYPE_NUM[type]);
+const unq=t=>t.replace(/^"|"$/g,'').replace(/"\s+"/g,'');
+
+async function rdap(domain){
+  const res=await fetch('https://rdap.org/domain/'+encodeURIComponent(domain),{headers:{accept:'application/rdap+json'}});
+  if(res.status===404) return {missing:true};
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  return res.json();
+}
+function vcard(e){
+  const o={};const arr=e?.vcardArray?.[1]||[];
+  for(const [k,,,v] of arr){
+    if(k==='fn')o.name=v;
+    if(k==='org')o.org=Array.isArray(v)?v.join(' '):v;
+    if(k==='email')o.email=v;
+    if(k==='tel')o.tel=String(v).replace(/^tel:/,'');
+    if(k==='adr'){const a=Array.isArray(v)?v.flat().filter(Boolean).join(', '):'';if(a)o.adr=a;}
+  }
+  return o;
+}
+function findRole(ents,role,depth=0){
+  for(const e of ents||[]){
+    if((e.roles||[]).includes(role))return e;
+    if(depth<2){const f=findRole(e.entities,role,depth+1);if(f)return f;}
+  }
+  return null;
+}
+const fmtDate=s=>{if(!s)return '';const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString('es-MX',{year:'numeric',month:'short',day:'numeric'});};
+const daysTo=s=>s?Math.round((new Date(s)-Date.now())/864e5):null;
+const STATUS_ES={'client hold':'suspendido por el registrador (no resuelve)','server hold':'suspendido por el registro (no resuelve)','pending delete':'en proceso de borrado','redemption period':'periodo de recuperación (vencido)','client transfer prohibited':'bloqueo de transferencia','server transfer prohibited':'bloqueo de transferencia (registro)','client delete prohibited':'bloqueo de borrado','client update prohibited':'bloqueo de cambios','active':'activo','auto renew period':'renovado automáticamente'};
+
+function loading(d){
+  out.innerHTML=`<p class="muted"><span class="spin"></span> Consultando <b class="mono">${esc(d)}</b>…</p>`;
+}
+
+async function run(raw){
+  const d=clean(raw);
+  if(!d||!d.includes('.')){out.innerHTML=`<p class="err">Escribe un dominio válido, por ejemplo <span class="mono">ejemplo.com</span>.</p>`;return;}
+  $('q').value=d;saveHist(d);loading(d);
+  const dnsP=Promise.all(TYPES.map(t=>doh(d,t).then(j=>[t,j]).catch(e=>[t,{err:e.message}])));
+  const dmarcP=doh('_dmarc.'+d,'TXT').catch(e=>({err:e.message}));
+  const dsP=doh(d,'DS').catch(()=>({}));
+  const rdapP=rdap(d).catch(e=>({err:e.message}));
+  const dns=Object.fromEntries(await dnsP);
+  const nsNames=ans(dns.NS||{},'NS').map(a=>a.data.replace(/\.$/,''));
+  const nsIpP=Promise.all(nsNames.map(n=>Promise.all([doh(n,'A'),doh(n,'AAAA')]).then(([a,b])=>[n,[...ans(a,'A'),...ans(b,'AAAA')].map(x=>x.data)]).catch(()=>[n,[]])));
+  const [dmarc,ds,rd,nsIps]=await Promise.all([dmarcP,dsP,rdapP,nsIpP]);
+  render(d,dns,dmarc,ds,rd,Object.fromEntries(nsIps),nsNames);
+}
+
+function render(d,dns,dmarc,ds,rd,nsIps,nsNames){
+  const first=Object.values(dns).find(j=>!j.err)||{};
+  const netErr=Object.values(dns).every(j=>j.err);
+  if(netErr){out.innerHTML=`<p class="err">No se pudo contactar al resolver DNS (${esc(dns.A.err)}). Si abriste el archivo dentro de una app (visor de archivos, vista previa de correo o chat), esa app bloquea las llamadas a internet: ábrelo desde su enlace web o en un navegador. Si ya estás en un navegador, revisa tu conexión o prueba el otro resolver.</p>`;return;}
+  const rcode=first.Status;
+  const A=ans(dns.A,'A'),AAAA=ans(dns.AAAA,'AAAA'),MX=ans(dns.MX,'MX'),TXT=ans(dns.TXT,'TXT'),CN=ans(dns.CNAME,'CNAME');
+  const spf=TXT.map(t=>unq(t.data)).filter(t=>/^v=spf1/i.test(t));
+  const dm=ans(dmarc,'TXT').map(t=>unq(t.data)).filter(t=>/^v=DMARC1/i.test(t));
+  const checks=[];
+  const add=(lvl,txt,det)=>checks.push({lvl,txt,det});
+  if(rcode===3)add('bad','El dominio no existe en DNS (NXDOMAIN)','Puede estar vencido, mal escrito o no delegado.');
+  else if(rcode===2)add('bad','SERVFAIL: los servidores del dominio no responden bien','Causas comunes: NS caídos, DNSSEC roto o delegación incorrecta.');
+  else if(rcode!==0)add('bad','Respuesta DNS: '+(RCODE[rcode]||rcode));
+  if(rcode===0){
+    nsNames.length>=2?add('ok',`${nsNames.length} servidores NS`):nsNames.length===1?add('warn','Solo 1 servidor NS','Se recomiendan al menos 2 para redundancia.'):add('bad','Sin registros NS visibles');
+    A.length||AAAA.length?add('ok','Responde con IP ('+[...A,...AAAA].length+' direcciones)'):CN.length?add('info','Es un alias (CNAME) hacia '+CN[0].data):add('warn','Sin registro A ni AAAA','El sitio web en el dominio raíz no va a cargar.');
+    MX.length?add('ok',MX.length+' servidor(es) de correo MX'):add('warn','Sin registros MX','No puede recibir correo (salvo que use solo el A como respaldo).');
+    if(spf.length>1)add('bad','Hay '+spf.length+' registros SPF','Solo debe existir uno; con varios, el SPF falla.');
+    else if(spf.length)add('ok','SPF presente',spf[0]);else if(MX.length)add('warn','Sin SPF','El correo enviado puede caer en spam o ser rechazado.');
+    dm.length?add('ok','DMARC presente',dm[0]):MX.length&&add('warn','Sin DMARC','Gmail y Yahoo lo exigen a remitentes de volumen.');
+  }
+  const signed=ans(ds,'DS').length>0;
+  if(signed)add(first.AD?'ok':'warn','DNSSEC activado'+(first.AD?' y validado':''),first.AD?'':'Tiene DS pero la respuesta no se validó; revisa si DNSSEC está roto.');
+  // RDAP
+  let own=null;
+  if(rd&&!rd.err&&!rd.missing){
+    const ev=Object.fromEntries((rd.events||[]).map(e=>[e.eventAction,e.eventDate]));
+    const reg=findRole(rd.entities,'registrar'),regt=findRole(rd.entities,'registrant'),ab=findRole(rd.entities,'abuse');
+    own={ev,reg:vcard(reg),regId:(reg?.publicIds||[]).map(p=>p.identifier)[0],regt:vcard(regt),ab:vcard(ab),status:rd.status||[],ns:(rd.nameservers||[]).map(n=>(n.ldhName||'').toLowerCase().replace(/\.$/,'')),dnssec:rd.secureDNS?.delegationSigned};
+    const dt=daysTo(ev.expiration);
+    if(dt!==null){if(dt<0)add('bad','Dominio vencido hace '+(-dt)+' días',fmtDate(ev.expiration));else if(dt<=30)add('warn','Vence en '+dt+' días',fmtDate(ev.expiration));else add('ok','Vigente hasta '+fmtDate(ev.expiration));}
+    const hold=own.status.filter(s=>/hold|pending delete|redemption/i.test(s));
+    if(hold.length)add('bad','Estado en el registro: '+hold.join(', '),'El dominio no resuelve mientras tenga este estado.');
+    const a=new Set(own.ns),b=new Set(nsNames.map(n=>n.toLowerCase()));
+    if(own.ns.length&&nsNames.length&&(own.ns.some(n=>!b.has(n))||[...b].some(n=>!a.has(n))))add('warn','Los NS del registro no coinciden con los NS de la zona','Registro: '+own.ns.join(', ')+' · Zona: '+nsNames.join(', '));
+  }
+  const ordr={bad:0,warn:1,info:2,ok:3};checks.sort((x,y)=>ordr[x.lvl]-ordr[y.lvl]);
+
+  const recRows=TYPES.map(t=>{
+    const j=dns[t];if(j.err)return `<tr class="empty"><td class="t">${t}</td><td colspan="2" class="err">Error: ${esc(j.err)}</td><td></td></tr>`;
+    let rows=ans(j,t);
+    if(t==='MX')rows=rows.sort((a,b)=>parseInt(a.data)-parseInt(b.data));
+    if(!rows.length)return `<tr class="empty"><td class="t">${t}</td><td colspan="3">sin registros</td></tr>`;
+    return rows.map(r=>`<tr><td class="t">${t}</td><td class="mono">${esc(r.name.replace(/\.$/,''))}</td><td class="v">${esc(t==='TXT'?unq(r.data):r.data)}</td><td class="n">${esc(r.TTL)} s</td></tr>`).join('');
+  }).join('')+(dm.length?dm.map(v=>`<tr><td class="t">TXT</td><td class="mono">_dmarc.${esc(d)}</td><td class="v">${esc(v)}</td><td class="n"></td></tr>`).join(''):'');
+
+  const nsRows=nsNames.length?nsNames.map(n=>`<tr><td class="mono">${esc(n)}</td><td class="v">${(nsIps[n]||[]).map(esc).join('<br>')||'<span class="err">no resuelve</span>'}</td><td>${own&&own.ns.length?(own.ns.includes(n.toLowerCase())?'sí':'<span class="err">no</span>'):'—'}</td></tr>`).join(''):`<tr class="empty"><td colspan="3">Sin NS en la respuesta</td></tr>`;
+
+  let ownHtml;
+  if(rd?.missing)ownHtml=`<p>Esta extensión (<b>.${esc(d.split('.').pop())}</b>) no publica datos RDAP, así que no se pueden leer desde aquí. Consulta el WHOIS del registro directamente:</p><p><a href="https://lookup.icann.org/es/lookup?name=${encodeURIComponent(d)}" target="_blank" rel="noopener">ICANN Lookup</a> · <a href="https://who.is/whois/${encodeURIComponent(d)}" target="_blank" rel="noopener">who.is</a>${d.endsWith('.mx')?` · <a href="https://www.whois.mx/" target="_blank" rel="noopener">whois.mx (Akky/NIC México)</a>`:''}</p>`;
+  else if(rd?.err)ownHtml=`<p class="err">No se pudo consultar RDAP (${esc(rd.err)}).</p><p><a href="https://lookup.icann.org/es/lookup?name=${encodeURIComponent(d)}" target="_blank" rel="noopener">Abrir en ICANN Lookup</a></p>`;
+  else{
+    const red=v=>!v||/redact|privacy|withheld|data protected|not disclosed|proxy/i.test(v);
+    const who=own.regt.org||own.regt.name;
+    ownHtml=`<dl>
+      <dt>Registrante</dt><dd>${who&&!red(who)?esc(who):'<span class="muted">Oculto por privacidad (normal desde el RGPD)</span>'}${own.regt.adr&&!red(own.regt.adr)?`<br><span class="muted">${esc(own.regt.adr)}</span>`:''}${own.regt.email&&!red(own.regt.email)?`<br><span class="mono">${esc(own.regt.email)}</span>`:''}</dd>
+      <dt>Registrador</dt><dd>${esc(own.reg.name||own.reg.org||'—')}${own.regId?` <span class="muted">(IANA ${esc(own.regId)})</span>`:''}</dd>
+      ${own.ab.email||own.ab.tel?`<dt>Abuso del registrador</dt><dd class="mono">${esc([own.ab.email,own.ab.tel].filter(Boolean).join(' · '))}</dd>`:''}
+      <dt>Creado</dt><dd>${esc(fmtDate(own.ev.registration)||'—')}</dd>
+      <dt>Actualizado</dt><dd>${esc(fmtDate(own.ev['last changed'])||'—')}</dd>
+      <dt>Vence</dt><dd>${esc(fmtDate(own.ev.expiration)||'—')}</dd>
+      <dt>Estado</dt><dd>${own.status.map(s=>`<span class="tag${/hold|delete|redemption/i.test(s)?' bad':''}" title="${esc(s)}">${esc(STATUS_ES[s.toLowerCase()]||s)}</span>`).join('')||'—'}</dd>
+      <dt>NS en el registro</dt><dd class="mono">${own.ns.map(esc).join('<br>')||'—'}</dd>
+      <dt>DNSSEC</dt><dd>${own.dnssec?'firmado':'no firmado'}</dd>
+    </dl>`;
+  }
+
+  lastSummary=[`Dominio: ${d}`,`Fecha de consulta: ${new Date().toLocaleString('es-MX')} (resolver ${$('res').value})`,'',
+    'Diagnóstico:',...checks.map(c=>`- [${({bad:'ERROR',warn:'AVISO',info:'INFO',ok:'OK'})[c.lvl]}] ${c.txt}${c.det?' ('+c.det+')':''}`),'',
+    'NS: '+(nsNames.join(', ')||'ninguno'),'A: '+(A.map(a=>a.data).join(', ')||'ninguno'),'MX: '+(MX.map(a=>a.data).join(', ')||'ninguno'),
+    own?`Registrador: ${own.reg.name||'—'} · Vence: ${fmtDate(own.ev.expiration)||'—'}`:''].join('\n');
+
+  out.innerHTML=`
+  <div class="row"><h2 style="font-size:28px">${esc(d)}</h2><div><button class="ghost" id="copy">Copiar resumen para ticket</button> <button class="ghost" id="again">Volver a consultar</button></div></div>
+  <div class="grid">
+    <section class="panel"><h2>Diagnóstico rápido</h2><ul class="checks">${checks.map(c=>`<li class="${c.lvl}"><span class="dot"></span><span>${esc(c.txt)}${c.det?`<small>${esc(c.det)}</small>`:''}</span></li>`).join('')}</ul></section>
+    <section class="panel"><h2>Dueño del dominio</h2>${ownHtml}</section>
+  </div>
+  <section><h2>Servidores NS</h2><div class="scroll"><table><thead><tr><th>Servidor</th><th>IP</th><th>¿Está en el registro?</th></tr></thead><tbody>${nsRows}</tbody></table></div></section>
+  <section><h2>Registros DNS</h2><div class="scroll"><table><thead><tr><th>Tipo</th><th>Nombre</th><th>Valor</th><th style="text-align:right">TTL</th></tr></thead><tbody>${recRows}</tbody></table></div>
+  <details><summary>Respuesta cruda (JSON)</summary><pre>${esc(JSON.stringify({dns,dmarc,rdap:rd},null,2))}</pre></details></section>`;
+  $('copy').onclick=async e=>{try{await navigator.clipboard.writeText(lastSummary);e.target.textContent='Copiado ✓';}catch{e.target.textContent='No se pudo copiar';}setTimeout(()=>e.target.textContent='Copiar resumen para ticket',2000);};
+  $('again').onclick=()=>run(d);
+}
+
+function getHist(){try{return JSON.parse(localStorage.getItem('dnsHist')||'[]')}catch{return[]}}
+function saveHist(d){try{const h=[d,...getHist().filter(x=>x!==d)].slice(0,8);localStorage.setItem('dnsHist',JSON.stringify(h));}catch{}drawHist();}
+function drawHist(){const h=getHist();$('hist').innerHTML=h.map(x=>`<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('');}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-ex]');if(t){e.preventDefault();run(t.dataset.ex);}});
+$('f').addEventListener('submit',e=>{e.preventDefault();run($('q').value);});
+try{const r=localStorage.getItem('dnsRes');if(r)$('res').value=r;}catch{}
+$('res').addEventListener('change',()=>{try{localStorage.setItem('dnsRes',$('res').value)}catch{}});
+drawHist();
+const p=new URLSearchParams(location.search).get('d')||location.hash.slice(1);
+if(p)run(p);else $('q').focus();
+}
+</script>
+</body>
+</html>
